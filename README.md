@@ -10,20 +10,31 @@ Run the tests: `node --test` (Node 18 or later).
 
 ## Sample output
 
-`node demo.js` with the default limits (pallet 120 x 100 cm, stack 150 cm, 1,000 kg; cube volume 1,000,000 cm3). Input: `sample-wave.csv`.
+`node demo.js` with the default limits: pallet 120 x 100 cm, stack 150 cm, 1,000 kg, fill factor 0.85. Input: `sample-wave.csv`.
 
 ```
+Orientation: upright, consolidation: off
 Order       Cases  Cube  Layer  Unplaced
-DEMO-1001     180     5      3         0
-DEMO-1002     400     3      2         0
-DEMO-1003      40    10      8         0
+DEMO-1001     180     3      3         0
+DEMO-1002     400     2      2         0
+DEMO-1003      40     7      8         0
 DEMO-1004      50     2      2         0
-DEMO-1005     208    11      1         8
-Wave: cube-only 31 pallets, layer model 16 pallets (-15), 8 cases not placed
+DEMO-1005     208     1      1         8
+Usable volume 1530000 cm3 (footprint x height x fill 0.85)
+Like for like (placed cases): cube-only 15 pallets, layer model 16 pallets (+1, 6.7%)
+Not placed by the layer model: 8 cases in 1 line(s); the cube-only total counts them as 7 pallets
 Truck: 32 positions each, 16 pallets, 1 truck(s), gross 5802 kg
+Warning: DEMO-1005 / DEMO-SKU-G: one case does not fit the pallet footprint, the stack height, or the weight limit. It is not placed.
 ```
 
-The cube-only figure is higher here because its default usable volume (1,000,000 cm3) is smaller than the layer model envelope (120 x 100 x 150 = 1,800,000 cm3). Set the volume to match your pallet when you compare the two. `DEMO-SKU-G` (130 x 110 cm footprint) cannot stand on a 120 x 100 pallet, so the layer model leaves it out and warns. With `--any` it lays the case on a face that fits.
+## Cube-only vs layer model
+
+The two methods answer different questions, so compare them only on the same cases and the same pallet.
+
+- **Same pallet.** The cube-only usable volume is blank by default and is derived as footprint x stack height x fill factor (0.85): 120 x 100 x 150 x 0.85 = 1,530,000 cm3. The imperial defaults use the same rule (48 x 40 x 60 in). Type a volume to override it.
+- **Same cases.** The difference line counts only cases that both methods place. A case that does not fit the pallet footprint, the stack height, or the weight limit is left unplaced by the layer model. The cube-only method would still count it, so those cases get their own line (cases, lines, and the pallets the cube-only total gives them).
+- **Which to trust.** Use the cube-only figure as a quick, optimistic bound: it ignores footprint, grid waste, height steps, and orientation. Use the layer model for pallet counts you plan to act on: it shows wasted space at the top of the stack and in the grid. Neither knows your real case patterns. In the sample, the layer model needs 1 more pallet than the cube bound for the same cases (+6.7%), and 8 cases do not fit upright at all.
+- The imperial defaults describe a slightly larger pallet (48 x 40 x 60 in), so the imperial sample result differs a little from the metric one.
 
 ## Features
 
@@ -48,7 +59,7 @@ The cube-only figure is higher here because its default usable volume (1,000,000
 - The layer model uses one item per layer and simple grids (no mixed or pinwheel patterns, no overhang). It is a planning estimate, not a pallet-building plan.
 - Packing leftover layers is a first-fit heuristic. It is not guaranteed to be the minimum.
 - Pallets are not stacked on each other in the truck. Truck packing ignores pallet height and axle load.
-- The cube-only estimate does not model footprint, height, or orientation.
+- The cube-only estimate does not model footprint, height, or orientation. Its default volume uses a fixed fill factor (0.85), which is a planning guess.
 - Unit switching rounds converted values to 3 decimals, so a round trip can drift by a rounding step.
 - The page was checked in headless Edge (it renders, the units switch, consolidation, and save/restore ran without errors). The print layout was not inspected by eye, and other browsers were not tested.
 

@@ -13,8 +13,8 @@
   const SYSTEMS = ['metric', 'imperial'];
   // Metric value = input value x factor.
   const FACTOR = {
-    metric: { length: 1, weight: 1, volume: 1 },
-    imperial: { length: CM_PER_IN, weight: KG_PER_LB, volume: CM3_PER_FT3 },
+    metric: { length: 1, weight: 1, volume: 1, ratio: 1 },
+    imperial: { length: CM_PER_IN, weight: KG_PER_LB, volume: CM3_PER_FT3, ratio: 1 },
   };
   const LABELS = {
     metric: { length: 'cm', weight: 'kg', volume: 'cm3' },
@@ -22,15 +22,15 @@
   };
   // Which kind of unit each setting uses.
   const SETTING_KINDS = {
-    vol: 'volume', wt: 'weight',
+    vol: 'volume', fill: 'ratio', wt: 'weight',
     palletL: 'length', palletW: 'length', maxH: 'length',
     truckL: 'length', truckW: 'length', truckPayload: 'weight', palletTare: 'weight',
   };
   const LINE_KINDS = { length: 'length', width: 'length', height: 'length', weight: 'weight' };
 
   const DEFAULTS = {
-    metric: { vol: '1000000', wt: '1000', palletL: '120', palletW: '100', maxH: '150', truckL: '1615', truckW: '259', truckPayload: '20000', palletTare: '20' },
-    imperial: { vol: '35.31', wt: '2200', palletL: '48', palletW: '40', maxH: '60', truckL: '636', truckW: '102', truckPayload: '44000', palletTare: '45' },
+    metric: { vol: '', fill: '0.85', wt: '1000', palletL: '120', palletW: '100', maxH: '150', truckL: '1615', truckW: '259', truckPayload: '20000', palletTare: '20' },
+    imperial: { vol: '', fill: '0.85', wt: '2200', palletL: '48', palletW: '40', maxH: '60', truckL: '636', truckW: '102', truckPayload: '44000', palletTare: '45' },
   };
 
   function check(system) {
@@ -81,7 +81,7 @@
     });
   }
 
-  // Settings as numbers in metric. Blank or bad text gives NaN.
+  // Settings as numbers in metric. Blank or bad text gives NaN (a blank volume is derived).
   function settingsToMetric(settings, system) {
     check(system);
     const out = {};
@@ -89,7 +89,15 @@
       const s = String(settings[k] == null ? '' : settings[k]).trim();
       out[k] = s === '' ? NaN : toMetric(Number(s), SETTING_KINDS[k], system);
     }
+    // A blank volume means: derive it from footprint x stack height x fill factor.
+    if (!Number.isFinite(out.vol)) out.vol = derivedVolumeCm3(out);
     return out;
+  }
+
+  // Usable volume = footprint x stack height x fill factor. NaN when an input is missing.
+  function derivedVolumeCm3(m) {
+    const v = m.palletL * m.palletW * m.maxH * m.fill;
+    return v > 0 && Number.isFinite(v) ? v : NaN;
   }
 
   function defaultSettings(system) { check(system); return Object.assign({}, DEFAULTS[system]); }
@@ -103,6 +111,6 @@
   return {
     SYSTEMS, SETTING_KINDS, LINE_KINDS, CM_PER_IN, KG_PER_LB, CM3_PER_FT3,
     toMetric, fromMetric, label, convertText, convertSettings, convertLines,
-    linesToMetric, settingsToMetric, defaultSettings, displayVolume,
+    linesToMetric, settingsToMetric, derivedVolumeCm3, defaultSettings, displayVolume,
   };
 });

@@ -158,3 +158,36 @@ test('layer model can need more pallets than the cube estimate', () => {
   assert.strictEqual(stack.totals.pallets, 3);
   assert.strictEqual(S.compare(cube, stack).difference, 1);
 });
+
+test('unplaced lines are reported and placedLines drops them', () => {
+  const lines = [line('A', 2, 200, 200, 20, 5, 'BIG'), line('A', 1, 10, 10, 10, 1, 'OK')];
+  const r = S.estimate(lines, lim);
+  assert.deepStrictEqual(r.unplacedLines, [1]);
+  const kept = S.placedLines(lines, r);
+  assert.strictEqual(kept.length, 1);
+  assert.strictEqual(kept[0].item, 'OK');
+});
+
+test('like-for-like compare ignores cases the layer model cannot place', () => {
+  const lines = [line('A', 2, 200, 200, 20, 5, 'BIG'), line('A', 54, 40, 30, 25, 5, 'OK')];
+  const opts2 = { usableVolumeCm3: 1530000, maxWeightKg: 1000 };
+  const stack = S.estimate(lines, lim);
+  const cubeAll = E.estimate(lines, opts2);
+  const cubePlaced = E.estimate(S.placedLines(lines, stack), opts2);
+  const c = S.compare(cubePlaced, stack, cubeAll);
+  assert.strictEqual(c.cubePallets, 2); // 54 x 30,000 cm3 = 1,620,000 cm3 > 1,530,000 -> 2 by cube
+  assert.strictEqual(c.difference, -1);
+  assert.strictEqual(c.layerPallets, 1);
+  assert.strictEqual(c.unplacedCases, 2);
+  assert.strictEqual(c.unplacedLines, 1);
+  assert.ok(c.cubePalletsForUnplaced >= 1, 'cube-only total counts the oversize cases as pallets');
+  assert.strictEqual(c.cubePallets + c.cubePalletsForUnplaced, cubeAll.totals.pallets);
+});
+
+test('compare without unplaced cases reports zero unplaced', () => {
+  const lines = [line('A', 10, 40, 30, 25, 1)];
+  const cube = E.estimate(lines, { usableVolumeCm3: 1530000, maxWeightKg: 1000 });
+  const c = S.compare(cube, S.estimate(lines, lim));
+  assert.strictEqual(c.unplacedCases, 0);
+  assert.strictEqual(c.cubePalletsForUnplaced, 0);
+});

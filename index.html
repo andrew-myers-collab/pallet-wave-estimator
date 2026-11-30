@@ -105,9 +105,11 @@
       <label><span>Max stack height (<span data-u="length"></span>)</span><input data-s="maxH" type="number" min="0" step="any"></label>
       <label><span>Max weight (<span data-u="weight"></span>)</span><input data-s="wt" type="number" min="0" step="any"></label>
     </div>
-    <h3>Pallet (cube-only estimate)</h3>
+    <h3>Cube-only estimate</h3>
+    <p class="note">Leave the volume blank to use footprint x stack height x fill factor.</p>
     <div class="settings">
-      <label><span>Usable volume (<span data-u="volume"></span>)</span><input data-s="vol" type="number" min="0" step="any"></label>
+      <label><span>Usable volume (<span data-u="volume"></span>)</span><input data-s="vol" type="number" min="0" step="any" placeholder="auto"></label>
+      <label><span>Fill factor (0 to 1)</span><input data-s="fill" type="number" min="0" max="1" step="any"></label>
     </div>
     <h3>Truck</h3>
     <div class="settings">
@@ -152,10 +154,11 @@
     <div class="cards" id="cards"></div>
     <div class="scroll" style="margin-top:12px">
       <table>
-        <thead><tr><th>Order</th><th class="n">Lines</th><th class="n">Cases</th><th class="n">Volume <span data-uv></span></th><th class="n">Weight <span data-u="weight"></span></th><th class="n">Cube pallets</th><th class="n">Layer pallets</th><th>Cube limit</th><th>Volume fill</th><th>Weight fill</th></tr></thead>
+        <thead><tr><th>Order</th><th class="n">Lines</th><th class="n">Cases</th><th class="n">Volume <span data-uv></span></th><th class="n">Weight <span data-u="weight"></span></th><th class="n">Cube pallets</th><th class="n">Layer pallets</th><th class="n">Not placed</th><th>Cube limit</th><th>Volume fill</th><th>Weight fill</th></tr></thead>
         <tbody id="results"></tbody>
       </table>
     </div>
+    <p class="note" id="unplacedNote"></p>
     <p class="note" id="resultNote"></p>
   </section>
 
@@ -243,23 +246,30 @@
 
   function renderResults() {
     var u = state.units, L = limitsFromSettings(), s = L.s, ml = Units.linesToMetric(state.lines, u);
-    var cube, stack, truck, warnHtml = [];
-    ['cards', 'results', 'diagrams', 'truckCards', 'truckRows', 'truckWarnings', 'resultNote', 'diagramNote'].forEach(function (id) { $(id).innerHTML = ''; });
+    var cubeAll, cube, stack, truck, warnHtml = [];
+    ['cards', 'results', 'diagrams', 'truckCards', 'truckRows', 'truckWarnings', 'resultNote', 'unplacedNote', 'diagramNote'].forEach(function (id) { $(id).innerHTML = ''; });
     $('printText').textContent = '';
-    try { cube = Estimator.estimate(ml, { usableVolumeCm3: s.vol, maxWeightKg: s.wt }); } catch (e) { warnHtml.push(e.message); }
+    var cubeOpts = { usableVolumeCm3: s.vol, maxWeightKg: s.wt };
     try { stack = Stacking.estimate(ml, L.stackLimits, { consolidate: state.consolidate }); } catch (e) { warnHtml.push(e.message); }
-    if (cube) cube.warnings.forEach(function (w) { warnHtml.push(warnText(w)); });
+    try {
+      cubeAll = Estimator.estimate(ml, cubeOpts);
+      // Like for like: the comparison uses only the lines the layer model can place.
+      if (stack) cube = Estimator.estimate(Stacking.placedLines(ml, stack), cubeOpts);
+    } catch (e) { warnHtml.push(e.message); }
+    if (cubeAll) cubeAll.warnings.forEach(function (w) { warnHtml.push(warnText(w)); });
     if (stack) stack.warnings.forEach(function (w) { if (w.type !== 'invalid') warnHtml.push(warnText(w)); });
     $('warnings').innerHTML = warnHtml.map(function (t) { return '<p class="warn">' + esc(t) + '</p>'; }).join('');
     if (!cube || !stack) { renderTruck(null); return; }
 
-    var cmp = Stacking.compare(cube, stack), t = cube.totals, st = stack.totals;
+    var cmp = Stacking.compare(cube, stack, cubeAll), t = cubeAll.totals, st = stack.totals;
+    var unplacedText = cmp.unplacedCases ? cmp.unplacedCases + " cases in " + cmp.unplacedLines + " line(s) are not placed by the layer model. The cube-only total counts them as " + cmp.cubePalletsForUnplaced + " pallets. They are left out of the comparison." : "All cases are placed by both methods.";
     var vol = Units.displayVolume(t.volumeCm3, u);
     var diff = (cmp.difference > 0 ? '+' : '') + cmp.difference;
     $('cards').innerHTML = [
-      [cmp.cubePallets, 'Cube-only pallets' + (st.consolidated ? ' (pooled)' : ' (orders apart)'), false],
+      [cmp.cubePallets, 'Cube-only pallets, placed cases' + (st.consolidated ? ' (pooled)' : ' (orders apart)'), false],
       [cmp.layerPallets, 'Layer-model pallets' + (st.consolidated ? ' (shared)' : ''), true],
-      [diff + ' (' + cmp.differencePct + '%)', 'Layer vs cube', false],
+      [diff + ' (' + cmp.differencePct + '%)', 'Layer vs cube, same cases', false],
+      [cmp.unplacedCases, 'Cases not placed (layer model)', false],
       [t.orders, 'Orders', false], [fmt(t.cases, 0), 'Cases', false],
       [fmt(vol.value, 2), 'Volume ' + vol.unit, false], [wtOut(t.weightKg, 1), 'Weight', false],
       [st.heightFillPct + '%', 'Layer height fill', false], [st.weightFillPct + '%', 'Layer weight fill', false]
@@ -267,12 +277,17 @@
 
     var byOrder = {};
     stack.orders.forEach(function (o) { byOrder[o.order] = o; });
-    $('results').innerHTML = cube.orders.map(function (o) {
-      var so = byOrder[o.order] || { pallets: 0 };
+    var cubeBy = {};
+    cube.orders.forEach(function (o) { cubeBy[o.order] = o; });
+    $('results').innerHTML = cubeAll.orders.map(function (a) {
+      var so = byOrder[a.order] || { pallets: 0, unplacedCases: 0 };
+      var o = cubeBy[a.order] || { pallets: 0, limit: "-", volumeFillPct: 0, weightFillPct: 0 };
+      o = Object.assign({}, a, { pallets: o.pallets, limit: o.limit, volumeFillPct: o.volumeFillPct, weightFillPct: o.weightFillPct });
       return '<tr><td>' + esc(o.order) + '</td><td class="n">' + o.lines + '</td><td class="n">' + fmt(o.cases, 0) + '</td><td class="n">' +
         fmt(Units.displayVolume(o.volumeCm3, u).value, 3) + '</td><td class="n">' + fmt(Units.fromMetric(o.weightKg, 'weight', u), 1) + '</td><td class="n"><b>' + o.pallets +
-        '</b></td><td class="n"><b>' + so.pallets + '</b></td><td>' + o.limit + '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
+        '</b></td><td class="n"><b>' + so.pallets + '</b></td><td class="n">' + fmt(so.unplacedCases, 0) + '</td><td>' + o.limit + '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
     }).join('');
+    $('unplacedNote').textContent = unplacedText;
     $('resultNote').textContent = st.consolidated
       ? 'Consolidated: "Layer pallets" counts the pallets that carry part of the order, so the rows add up to more than the wave total. Cube pallets per order assume orders apart.'
       : 'Orders are kept apart. Cube pallets use volume and weight only. Layer pallets use the footprint, stack height, and orientation.';
@@ -294,7 +309,7 @@
 
     $('printText').textContent = 'Units: ' + u + '. Orientation: ' + state.orientation + '. Consolidation: ' + (state.consolidate ? 'on' : 'off') +
       '. Pallet ' + lenOut(s.palletL) + ' x ' + lenOut(s.palletW) + ', max stack ' + lenOut(s.maxH) + ', max weight ' + wtOut(s.wt, 0) +
-      '. Printed ' + new Date().toLocaleString() + '. All figures are estimates.';
+      '. Usable volume ' + fmt(Units.displayVolume(s.vol, u).value, 2) + ' ' + Units.displayVolume(0, u).unit + ' (fill factor ' + state.settings.fill + '). Comparison: cube-only ' + cmp.cubePallets + ', layer model ' + cmp.layerPallets + ' pallets for the cases both methods place. ' + unplacedText + ' Printed ' + new Date().toLocaleString() + '. All figures are estimates.';
   }
 
   function renderTruck(tr) {

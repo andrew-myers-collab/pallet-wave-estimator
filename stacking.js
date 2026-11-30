@@ -103,6 +103,7 @@
     const orderRows = new Map();
     const groups = new Map(); // group key -> { fullPallets: [layers[]], loose: layer[] }
     let skipped = 0;
+    const unplacedLines = [];
 
     lines.forEach((l, idx) => {
       const n = idx + 1;
@@ -121,6 +122,7 @@
       const plan = planCase(L, W, H, wt, lim);
       if (!plan) {
         row.unplacedCases += qty;
+        unplacedLines.push(n);
         warnings.push({ type: 'unplaceable', line: n, label, message: label + ': one case does not fit the pallet footprint, the stack height, or the weight limit. It is not placed.' });
         return;
       }
@@ -168,20 +170,32 @@
       skippedLines: skipped,
       consolidated: consolidate,
     };
-    return { pallets, orders, totals, warnings };
+    return { pallets, orders, totals, warnings, unplacedLines };
   }
 
-  // Put the cube-only result next to the layer result.
-  // The cube figure is the like-for-like one: pooled when consolidating, per order otherwise.
-  function compare(cube, stack) {
-    const cubePallets = stack.totals.consolidated ? cube.totals.pooledPallets : cube.totals.pallets;
+  // The lines the layer model placed. Run the cube-only estimate on these lines
+  // to compare the two methods on the same cases.
+  function placedLines(lines, stack) {
+    const skip = new Set(stack.unplacedLines);
+    return lines.filter((_, i) => !skip.has(i + 1));
+  }
+
+  // cubePlaced: cube-only result for placedLines(). cubeAll (optional): cube-only result for all lines.
+  // The difference covers only cases that both methods place.
+  // The cases the layer model cannot place are reported on their own.
+  function compare(cubePlaced, stack, cubeAll) {
+    const cubePallets = stack.totals.consolidated ? cubePlaced.totals.pooledPallets : cubePlaced.totals.pallets;
+    const cubeAllPallets = cubeAll ? (stack.totals.consolidated ? cubeAll.totals.pooledPallets : cubeAll.totals.pallets) : cubePallets;
     const layerPallets = stack.totals.pallets;
     return {
       cubePallets, layerPallets,
       difference: layerPallets - cubePallets,
       differencePct: cubePallets ? round(((layerPallets - cubePallets) / cubePallets) * 100, 1) : 0,
+      unplacedCases: stack.totals.unplacedCases,
+      unplacedLines: stack.unplacedLines.length,
+      cubePalletsForUnplaced: cubeAllPallets - cubePallets,
     };
   }
 
-  return { ORIENTATIONS, gridFit, planCase, estimate, compare };
+  return { ORIENTATIONS, gridFit, planCase, estimate, placedLines, compare };
 });

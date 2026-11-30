@@ -72,6 +72,34 @@ test('displayVolume', () => {
 test('imperial defaults are close to metric defaults', () => {
   const m = U.settingsToMetric(U.defaultSettings('imperial'), 'imperial');
   near(m.palletL, 121.92, 0.01);
-  near(m.vol, 1000000, 2000);
   near(m.wt, 1000, 5);
+  near(m.vol, 1530000, 100000);
+});
+
+test('blank volume is derived: footprint x height x fill factor', () => {
+  const m = U.settingsToMetric(U.defaultSettings('metric'), 'metric');
+  assert.strictEqual(m.vol, 120 * 100 * 150 * 0.85); // 1,530,000 cm3
+  assert.strictEqual(m.fill, 0.85);
+});
+
+test('derived volume in imperial matches footprint x height x fill', () => {
+  const m = U.settingsToMetric(U.defaultSettings('imperial'), 'imperial');
+  near(m.vol, 48 * 40 * 60 * 0.85 * 16.387064, 1);
+  near(U.displayVolume(m.vol, 'imperial').value, 48 * 40 * 60 * 0.85 / 1728, 1e-6);
+});
+
+test('the fill factor changes the derived volume', () => {
+  const s = Object.assign(U.defaultSettings('metric'), { fill: '0.5' });
+  assert.strictEqual(U.settingsToMetric(s, 'metric').vol, 900000);
+});
+
+test('an entered volume overrides the derived one', () => {
+  const s = Object.assign(U.defaultSettings('metric'), { vol: '2000000' });
+  assert.strictEqual(U.settingsToMetric(s, 'metric').vol, 2000000);
+});
+
+test('derived volume is NaN when an input is missing, and fill is not unit-converted', () => {
+  const s = Object.assign(U.defaultSettings('metric'), { maxH: '' });
+  assert.ok(Number.isNaN(U.settingsToMetric(s, 'metric').vol));
+  assert.strictEqual(U.convertSettings(U.defaultSettings('metric'), 'metric', 'imperial').fill, '0.85');
 });

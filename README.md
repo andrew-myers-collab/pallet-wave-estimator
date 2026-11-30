@@ -1,5 +1,7 @@
 # Pallet Wave Estimator
 
+[![ci](https://github.com/andrew-myers-collab/pallet-wave-estimator/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew-myers-collab/pallet-wave-estimator/actions/workflows/ci.yml)
+
 A warehouse planner needs a fast estimate of how many pallets a wave of orders will fill, before picking starts. This page takes order lines (order, item, quantity, case size, case weight) and pallet limits. It returns pallets per order, wave totals, and fill percentages from two models side by side: a cube-only estimate and a layer-based stacking model. It also draws each pallet, estimates the truck load, and warns about cases that cannot fit.
 
 ## Quick start

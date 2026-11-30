@@ -9,6 +9,8 @@
     --bg: #f6f7f9; --panel: #fff; --text: #1c2430; --muted: #5d6877; --line: #d9dee5;
     --accent: #1f6feb; --accent-text: #fff; --warn-bg: #fff4d6; --warn-text: #6b4a00; --bad: #b42318;
     --bar: #cfe0fb; --bar-fill: #1f6feb;
+    --c0: #4e79a7; --c1: #f28e2b; --c2: #59a14f; --c3: #b07aa1; --c4: #e15759; --c5: #76b7b2; --c6: #edc948; --c7: #9c755f;
+    --on-layer: #fff; --on-layer-dark: #1c2430;
   }
   :root[data-theme="dark"] {
     --bg: #12161c; --panel: #1b212a; --text: #e6eaf0; --muted: #98a3b3; --line: #2e3744;
@@ -17,14 +19,18 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
   h1 { font-size: 1.15rem; margin: 0; }
   h2 { font-size: 1rem; margin: 0 0 8px; }
+  h3 { font-size: .9rem; margin: 14px 0 6px; }
   main { max-width: 1000px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
-  .settings { display: flex; flex-wrap: wrap; gap: 12px; }
+  .settings { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
   label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
-  input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  label.check { display: flex; align-items: center; gap: 6px; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  input[type="checkbox"] { width: auto; }
+  .settings input:not([type="checkbox"]) { width: 120px; }
   button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 12px; }
   button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -38,34 +44,87 @@
   .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   .card b { display: block; font-size: 1.4rem; }
   .card span { color: var(--muted); font-size: .8rem; }
+  .card.key { border-color: var(--accent); }
   .bar { background: var(--bar); border-radius: 4px; height: 10px; min-width: 70px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--bar-fill); }
   .warn { background: var(--warn-bg); color: var(--warn-text); padding: 6px 10px; border-radius: 6px; margin: 0 0 6px; }
   .err { color: var(--bad); }
   .note { color: var(--muted); font-size: .85rem; }
+  .pallets { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  figcaption { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .pallet-svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .pallet-svg .layer { stroke: var(--panel); stroke-width: 1; }
+  .pallet-svg .c0 { fill: var(--c0); } .pallet-svg .c1 { fill: var(--c1); } .pallet-svg .c2 { fill: var(--c2); } .pallet-svg .c3 { fill: var(--c3); }
+  .pallet-svg .c4 { fill: var(--c4); } .pallet-svg .c5 { fill: var(--c5); } .pallet-svg .c6 { fill: var(--c6); } .pallet-svg .c7 { fill: var(--c7); }
+  .pallet-svg .lbl { font: 11px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.45); stroke-width: 2px; }
+  .pallet-svg .deck { fill: var(--muted); }
+  .pallet-svg .maxline { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+  .pallet-svg .axis { font: 10px system-ui, sans-serif; fill: var(--muted); }
+  #printSettings { display: none; }
   @media (max-width: 600px) { main { padding: 12px 16px; } body { font-size: 14px; } }
+  @media print {
+    :root, :root[data-theme="dark"] { --bg: #fff; --panel: #fff; --text: #000; --muted: #333; --line: #999; --bar: #ddd; --bar-fill: #444; --warn-bg: #fff; --warn-text: #000; }
+    header, #setupSection, #linesSection, .actions, .no-print { display: none !important; }
+    #printSettings { display: block; }
+    body { font-size: 11pt; }
+    main { max-width: none; padding: 0; gap: 10px; }
+    section, figure { break-inside: avoid; border-color: #999; }
+    .pallets { grid-template-columns: repeat(3, 1fr); }
+    .warn { border: 1px solid #999; }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>Pallet Wave Estimator</h1>
-  <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  <div class="actions" style="margin:0">
+    <button id="print" type="button">Print summary</button>
+    <button id="save" type="button">Save session</button>
+    <button id="restore" type="button">Restore session</button>
+    <button id="forget" type="button">Forget saved</button>
+    <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+  </div>
 </header>
 <main>
-  <section>
-    <h2>Pallet limits</h2>
+  <section id="setupSection">
+    <h2>Settings</h2>
     <div class="settings">
-      <label>Usable volume (cm3)<input id="vol" type="number" min="1" value="1000000"></label>
-      <label>Maximum weight (kg)<input id="wt" type="number" min="1" value="1000"></label>
+      <label>Units
+        <select id="units"><option value="metric">Metric (cm, kg)</option><option value="imperial">Imperial (in, lb)</option></select>
+      </label>
+      <label>Case orientation
+        <select id="orientation"><option value="upright">Upright (height stays vertical)</option><option value="any">Any face up</option></select>
+      </label>
+      <label class="check"><input id="consolidate" type="checkbox"> Consolidate orders on shared pallets</label>
     </div>
-    <p class="note">Each order gets its own pallets. Pallets = the larger of volume and weight need, rounded up.</p>
+    <h3>Pallet (layer model)</h3>
+    <div class="settings">
+      <label><span>Footprint length (<span data-u="length"></span>)</span><input data-s="palletL" type="number" min="0" step="any"></label>
+      <label><span>Footprint width (<span data-u="length"></span>)</span><input data-s="palletW" type="number" min="0" step="any"></label>
+      <label><span>Max stack height (<span data-u="length"></span>)</span><input data-s="maxH" type="number" min="0" step="any"></label>
+      <label><span>Max weight (<span data-u="weight"></span>)</span><input data-s="wt" type="number" min="0" step="any"></label>
+    </div>
+    <h3>Pallet (cube-only estimate)</h3>
+    <div class="settings">
+      <label><span>Usable volume (<span data-u="volume"></span>)</span><input data-s="vol" type="number" min="0" step="any"></label>
+    </div>
+    <h3>Truck</h3>
+    <div class="settings">
+      <label><span>Inside length (<span data-u="length"></span>)</span><input data-s="truckL" type="number" min="0" step="any"></label>
+      <label><span>Inside width (<span data-u="length"></span>)</span><input data-s="truckW" type="number" min="0" step="any"></label>
+      <label><span>Payload (<span data-u="weight"></span>)</span><input data-s="truckPayload" type="number" min="0" step="any"></label>
+      <label><span>Empty pallet weight (<span data-u="weight"></span>)</span><input data-s="palletTare" type="number" min="0" step="any"></label>
+    </div>
+    <p class="note">The cube-only estimate uses volume and weight. The layer model uses the footprint, the stack height, and the orientation. Each order gets its own pallets unless you consolidate.</p>
+    <p id="sessionMsg" class="note" role="status"></p>
   </section>
 
-  <section>
+  <section id="linesSection">
     <h2>Order lines</h2>
     <div class="scroll">
       <table>
-        <thead><tr><th>Order</th><th>Item</th><th class="n">Qty</th><th class="n">L cm</th><th class="n">W cm</th><th class="n">H cm</th><th class="n">Case kg</th><th></th></tr></thead>
+        <thead><tr><th>Order</th><th>Item</th><th class="n">Qty</th><th class="n">L <span data-u="length"></span></th><th class="n">W <span data-u="length"></span></th><th class="n">H <span data-u="length"></span></th><th class="n">Case <span data-u="weight"></span></th><th></th></tr></thead>
         <tbody id="lines"></tbody>
       </table>
     </div>
@@ -78,12 +137,14 @@
     </div>
     <details style="margin-top:10px">
       <summary>Paste CSV</summary>
-      <p class="note">Columns: order, item, qty, length_cm, width_cm, height_cm, weight_kg. A header row is optional.</p>
+      <p class="note">Columns: order, item, qty, length, width, height, weight. Values use the units chosen above. A header row is optional.</p>
       <label>CSV text<textarea id="paste" rows="5" style="font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px"></textarea></label>
       <div class="actions"><button id="loadpaste" type="button">Use pasted CSV</button></div>
     </details>
     <p id="msg" class="note" role="status"></p>
   </section>
+
+  <section id="printSettings"><h2>Wave summary</h2><p id="printText"></p></section>
 
   <section>
     <h2>Wave result</h2>
@@ -91,13 +152,38 @@
     <div class="cards" id="cards"></div>
     <div class="scroll" style="margin-top:12px">
       <table>
-        <thead><tr><th>Order</th><th class="n">Lines</th><th class="n">Cases</th><th class="n">Volume m3</th><th class="n">Weight kg</th><th class="n">Pallets</th><th>Limit</th><th>Volume fill</th><th>Weight fill</th></tr></thead>
+        <thead><tr><th>Order</th><th class="n">Lines</th><th class="n">Cases</th><th class="n">Volume <span data-uv></span></th><th class="n">Weight <span data-u="weight"></span></th><th class="n">Cube pallets</th><th class="n">Layer pallets</th><th>Cube limit</th><th>Volume fill</th><th>Weight fill</th></tr></thead>
         <tbody id="results"></tbody>
       </table>
     </div>
+    <p class="note" id="resultNote"></p>
+  </section>
+
+  <section>
+    <h2>Pallet layers</h2>
+    <div id="diagrams" class="pallets"></div>
+    <p class="note" id="diagramNote"></p>
+  </section>
+
+  <section>
+    <h2>Truck load</h2>
+    <div id="truckWarnings"></div>
+    <div class="cards" id="truckCards"></div>
+    <div class="scroll" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Truck</th><th class="n">Pallets</th><th class="n">Weight <span data-u="weight"></span></th><th>Position fill</th><th>Weight fill</th></tr></thead>
+        <tbody id="truckRows"></tbody>
+      </table>
+    </div>
+    <p class="note">Floor positions only. Pallets are not stacked on each other. Weight includes the empty pallet weight.</p>
   </section>
 </main>
+<script src="units.js"></script>
 <script src="estimator.js"></script>
+<script src="stacking.js"></script>
+<script src="truck.js"></script>
+<script src="diagram.js"></script>
+<script src="session.js"></script>
 <script>
 (function () {
   'use strict';
@@ -107,62 +193,151 @@
     'DEMO-1003,DEMO-SKU-E,10,120,80,70,95\nDEMO-1004,"DEMO-SKU-F, heavy",50,35,35,30,38\n' +
     'DEMO-1005,DEMO-SKU-G,8,130,110,90,60\nDEMO-1005,DEMO-SKU-H,200,20,15,10,0.8\n';
   var KEYS = ['order', 'item', 'qty', 'length', 'width', 'height', 'weight'];
+  var MAX_DIAGRAMS = 60;
   var $ = function (id) { return document.getElementById(id); };
-  var lines = [];
+  var state = Session.defaultState();
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function msg(t, bad) { var m = $('msg'); m.textContent = t || ''; m.className = bad ? 'err' : 'note'; }
+  function sessionMsg(t, bad) { var m = $('sessionMsg'); m.textContent = t || ''; m.className = bad ? 'err' : 'note'; }
+  function fmt(n, d) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: d }); }
+  function bar(p) { return '<div class="bar" title="' + p + '%"><i style="width:' + Math.min(100, p) + '%"></i></div>' + p + '%'; }
+  function lenOut(cm) { return fmt(Units.fromMetric(cm, 'length', state.units), 1) + ' ' + Units.label('length', state.units); }
+  function wtOut(kg, d) { return fmt(Units.fromMetric(kg, 'weight', state.units), d == null ? 1 : d) + ' ' + Units.label('weight', state.units); }
+
+  // Fill the unit names in the labels and the settings inputs.
+  function renderUnits() {
+    var u = state.units;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-u]'), function (el) { el.textContent = Units.label(el.getAttribute('data-u'), u); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-uv]'), function (el) { el.textContent = Units.displayVolume(0, u).unit; });
+  }
+  function renderSettings() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-s]'), function (el) { el.value = state.settings[el.getAttribute('data-s')]; });
+    $('units').value = state.units; $('orientation').value = state.orientation; $('consolidate').checked = state.consolidate;
+    renderUnits();
+  }
 
   function renderLines() {
-    $('lines').innerHTML = lines.map(function (l, i) {
+    $('lines').innerHTML = state.lines.map(function (l, i) {
       return '<tr>' + KEYS.map(function (k) {
         var num = k !== 'order' && k !== 'item';
-        return '<td><input data-i="' + i + '" data-k="' + k + '" value="' + esc(l[k]) + '"' + (num ? ' inputmode="decimal" aria-label="' + k + ' line ' + (i + 1) + '"' : ' aria-label="' + k + ' line ' + (i + 1) + '"') + '></td>';
+        return '<td><input data-i="' + i + '" data-k="' + k + '" value="' + esc(l[k]) + '"' + (num ? ' inputmode="decimal"' : '') + ' aria-label="' + k + ' line ' + (i + 1) + '"></td>';
       }).join('') + '<td><button type="button" data-del="' + i + '" aria-label="Delete line ' + (i + 1) + '">x</button></td></tr>';
     }).join('');
   }
 
-  function fmt(n, d) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: d }); }
-  function bar(p) { return '<div class="bar" title="' + p + '%"><i style="width:' + Math.min(100, p) + '%"></i></div>' + p + '%'; }
+  function warnText(w) {
+    var u = state.units;
+    if (w.type === 'oversize-volume' && w.label) {
+      var v = Units.displayVolume(w.caseVolumeCm3, u);
+      return w.label + ': one case (' + fmt(v.value, 3) + ' ' + v.unit + ') is larger than the usable pallet volume.';
+    }
+    if (w.type === 'oversize-weight' && w.label) return w.label + ': one case (' + wtOut(w.caseWeightKg, 2) + ') is heavier than the pallet maximum.';
+    return w.message;
+  }
+
+  function limitsFromSettings() {
+    var s = Units.settingsToMetric(state.settings, state.units);
+    return { s: s, stackLimits: { palletLengthCm: s.palletL, palletWidthCm: s.palletW, maxHeightCm: s.maxH, maxWeightKg: s.wt, orientation: state.orientation } };
+  }
 
   function renderResults() {
-    var res;
-    try {
-      res = Estimator.estimate(lines, { usableVolumeCm3: $('vol').value, maxWeightKg: $('wt').value });
-    } catch (e) {
-      $('warnings').innerHTML = '<p class="warn">' + esc(e.message) + '</p>';
-      $('cards').innerHTML = ''; $('results').innerHTML = '';
-      return;
-    }
-    var t = res.totals;
-    $('warnings').innerHTML = res.warnings.map(function (w) { return '<p class="warn">' + esc(w.message) + '</p>'; }).join('');
+    var u = state.units, L = limitsFromSettings(), s = L.s, ml = Units.linesToMetric(state.lines, u);
+    var cube, stack, truck, warnHtml = [];
+    ['cards', 'results', 'diagrams', 'truckCards', 'truckRows', 'truckWarnings', 'resultNote', 'diagramNote'].forEach(function (id) { $(id).innerHTML = ''; });
+    $('printText').textContent = '';
+    try { cube = Estimator.estimate(ml, { usableVolumeCm3: s.vol, maxWeightKg: s.wt }); } catch (e) { warnHtml.push(e.message); }
+    try { stack = Stacking.estimate(ml, L.stackLimits, { consolidate: state.consolidate }); } catch (e) { warnHtml.push(e.message); }
+    if (cube) cube.warnings.forEach(function (w) { warnHtml.push(warnText(w)); });
+    if (stack) stack.warnings.forEach(function (w) { if (w.type !== 'invalid') warnHtml.push(warnText(w)); });
+    $('warnings').innerHTML = warnHtml.map(function (t) { return '<p class="warn">' + esc(t) + '</p>'; }).join('');
+    if (!cube || !stack) { renderTruck(null); return; }
+
+    var cmp = Stacking.compare(cube, stack), t = cube.totals, st = stack.totals;
+    var vol = Units.displayVolume(t.volumeCm3, u);
+    var diff = (cmp.difference > 0 ? '+' : '') + cmp.difference;
     $('cards').innerHTML = [
-      [t.pallets, 'Pallets (orders kept apart)'], [t.pooledPallets, 'Pallets if orders could share'],
-      [t.orders, 'Orders'], [fmt(t.cases, 0), 'Cases'],
-      [fmt(t.volumeCm3 / 1e6, 2), 'Volume m3'], [fmt(t.weightKg, 1), 'Weight kg'],
-      [t.volumeFillPct + '%', 'Volume fill'], [t.weightFillPct + '%', 'Weight fill']
-    ].map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
-    $('results').innerHTML = res.orders.map(function (o) {
+      [cmp.cubePallets, 'Cube-only pallets' + (st.consolidated ? ' (pooled)' : ' (orders apart)'), false],
+      [cmp.layerPallets, 'Layer-model pallets' + (st.consolidated ? ' (shared)' : ''), true],
+      [diff + ' (' + cmp.differencePct + '%)', 'Layer vs cube', false],
+      [t.orders, 'Orders', false], [fmt(t.cases, 0), 'Cases', false],
+      [fmt(vol.value, 2), 'Volume ' + vol.unit, false], [wtOut(t.weightKg, 1), 'Weight', false],
+      [st.heightFillPct + '%', 'Layer height fill', false], [st.weightFillPct + '%', 'Layer weight fill', false]
+    ].map(function (c) { return '<div class="card' + (c[2] ? ' key' : '') + '"><b>' + c[0] + '</b><span>' + esc(c[1]) + '</span></div>'; }).join('');
+
+    var byOrder = {};
+    stack.orders.forEach(function (o) { byOrder[o.order] = o; });
+    $('results').innerHTML = cube.orders.map(function (o) {
+      var so = byOrder[o.order] || { pallets: 0 };
       return '<tr><td>' + esc(o.order) + '</td><td class="n">' + o.lines + '</td><td class="n">' + fmt(o.cases, 0) + '</td><td class="n">' +
-        fmt(o.volumeCm3 / 1e6, 3) + '</td><td class="n">' + fmt(o.weightKg, 1) + '</td><td class="n"><b>' + o.pallets + '</b></td><td>' + o.limit +
-        '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
+        fmt(Units.displayVolume(o.volumeCm3, u).value, 3) + '</td><td class="n">' + fmt(Units.fromMetric(o.weightKg, 'weight', u), 1) + '</td><td class="n"><b>' + o.pallets +
+        '</b></td><td class="n"><b>' + so.pallets + '</b></td><td>' + o.limit + '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
+    }).join('');
+    $('resultNote').textContent = st.consolidated
+      ? 'Consolidated: "Layer pallets" counts the pallets that carry part of the order, so the rows add up to more than the wave total. Cube pallets per order assume orders apart.'
+      : 'Orders are kept apart. Cube pallets use volume and weight only. Layer pallets use the footprint, stack height, and orientation.';
+
+    // Pallet diagrams.
+    var colors = Diagram.colorMap(stack.pallets);
+    var fmtLen = function (cm) { return lenOut(cm); };
+    $('diagrams').innerHTML = stack.pallets.slice(0, MAX_DIAGRAMS).map(function (p) {
+      return '<figure>' + Diagram.palletSvg(p, { maxHeightCm: s.maxH, colors: colors, fmtLen: fmtLen }) +
+        '<figcaption>' + esc(p.id) + ' | ' + p.layers.length + ' layers | ' + esc(lenOut(p.heightCm)) + ' | ' + esc(wtOut(p.weightKg, 1)) + ' | ' + esc(p.orders.join(', ')) + '</figcaption></figure>';
+    }).join('');
+    $('diagramNote').textContent = stack.pallets.length > MAX_DIAGRAMS ? 'Showing the first ' + MAX_DIAGRAMS + ' of ' + stack.pallets.length + ' pallets.'
+      : (stack.pallets.length ? 'Side view. Heavy layers sit at the bottom. Hover a layer for its details.' : 'No pallets to draw.');
+
+    try {
+      truck = Truck.estimate(stack.pallets, { lengthCm: s.truckL, widthCm: s.truckW, payloadKg: s.truckPayload }, { lengthCm: s.palletL, widthCm: s.palletW }, isNaN(s.palletTare) ? 0 : s.palletTare);
+    } catch (e) { $('truckWarnings').innerHTML = '<p class="warn">' + esc(e.message) + '</p>'; truck = null; }
+    renderTruck(truck);
+
+    $('printText').textContent = 'Units: ' + u + '. Orientation: ' + state.orientation + '. Consolidation: ' + (state.consolidate ? 'on' : 'off') +
+      '. Pallet ' + lenOut(s.palletL) + ' x ' + lenOut(s.palletW) + ', max stack ' + lenOut(s.maxH) + ', max weight ' + wtOut(s.wt, 0) +
+      '. Printed ' + new Date().toLocaleString() + '. All figures are estimates.';
+  }
+
+  function renderTruck(tr) {
+    if (!tr) return;
+    var u = state.units;
+    $('truckWarnings').innerHTML = tr.warnings.map(function (w) { return '<p class="warn">' + esc(w.type === 'overweight' ? 'One pallet is heavier than the truck payload. It gets its own truck.' : w.message) + '</p>'; }).join('');
+    $('truckCards').innerHTML = [
+      [tr.positionsPerTruck, 'Pallet positions per truck'], [tr.pallets, 'Pallets to load'], [tr.trucks, 'Trucks needed'],
+      [tr.pallets ? tr.limit : '-', 'Limit'], [wtOut(tr.cargoKg, 0), 'Cargo weight'], [wtOut(tr.grossKg, 0), 'Gross weight (with pallets)']
+    ].map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
+    $('truckRows').innerHTML = tr.perTruck.map(function (r) {
+      return '<tr><td>' + r.truck + '</td><td class="n">' + r.pallets + '</td><td class="n">' + fmt(Units.fromMetric(r.weightKg, 'weight', u), 0) + '</td><td>' + bar(r.positionFillPct) + '</td><td>' + bar(r.weightFillPct) + '</td></tr>';
     }).join('');
   }
 
-  function setLines(next, note) { lines = next; renderLines(); renderResults(); msg(note); }
+  function render() { renderLines(); renderResults(); }
+  function setLines(next, note) { state.lines = next; render(); msg(note); }
 
   $('lines').addEventListener('input', function (e) {
     var d = e.target.dataset; if (d.i === undefined) return;
-    lines[d.i][d.k] = e.target.value; renderResults();
+    state.lines[d.i][d.k] = e.target.value; renderResults();
   });
   $('lines').addEventListener('click', function (e) {
     var i = e.target.dataset.del; if (i === undefined) return;
-    lines.splice(Number(i), 1); renderLines(); renderResults();
+    state.lines.splice(Number(i), 1); render();
   });
-  $('add').onclick = function () { lines.push({ order: '', item: '', qty: '', length: '', width: '', height: '', weight: '' }); renderLines(); renderResults(); };
-  $('sample').onclick = function () { setLines(Estimator.linesFromCsv(SAMPLE), 'Sample data loaded. All values are synthetic.'); };
+  $('add').onclick = function () { state.lines.push({ order: '', item: '', qty: '', length: '', width: '', height: '', weight: '' }); render(); };
+  // The sample CSV is metric. Convert it to the chosen units when needed.
+  $('sample').onclick = function () {
+    setLines(Units.convertLines(Estimator.linesFromCsv(SAMPLE), 'metric', state.units), 'Sample data loaded. All values are synthetic.');
+  };
   $('clear').onclick = function () { setLines([], ''); };
-  $('vol').oninput = $('wt').oninput = renderResults;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-s]'), function (el) {
+    el.oninput = function () { state.settings[el.getAttribute('data-s')] = el.value; renderResults(); };
+  });
+  $('orientation').onchange = function () { state.orientation = this.value; renderResults(); };
+  $('consolidate').onchange = function () { state.consolidate = this.checked; renderResults(); };
+  $('units').onchange = function () {
+    var from = state.units, to = this.value;
+    state.settings = Units.convertSettings(state.settings, from, to);
+    state.lines = Units.convertLines(state.lines, from, to);
+    state.units = to; renderSettings(); render();
+  };
   $('loadpaste').onclick = function () {
     var l = Estimator.linesFromCsv($('paste').value);
     if (!l.length) return msg('No rows found in the pasted text.', true);
@@ -180,12 +355,31 @@
     r.readAsText(f); e.target.value = '';
   };
   $('export').onclick = function () {
-    var blob = new Blob([Estimator.linesToCsv(lines)], { type: 'text/csv' });
+    var blob = new Blob([Estimator.linesToCsv(state.lines)], { type: 'text/csv' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'wave-lines.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   };
+
+  // Session: save and restore through localStorage. Storage can be blocked, so each call has try/catch.
+  function applyState(next) { state = next; renderSettings(); render(); }
+  $('save').onclick = function () {
+    try { localStorage.setItem(Session.STORAGE_KEY, Session.serialize(state)); sessionMsg('Session saved in this browser.'); }
+    catch (e) { sessionMsg('Could not save: browser storage is not available.', true); }
+  };
+  $('restore').onclick = function () {
+    var raw = null;
+    try { raw = localStorage.getItem(Session.STORAGE_KEY); } catch (e) { return sessionMsg('Could not read: browser storage is not available.', true); }
+    var next = Session.restore(raw);
+    if (!next) return sessionMsg(raw ? 'The saved session is not valid and was ignored.' : 'No saved session found.', true);
+    applyState(next); sessionMsg('Session restored.');
+  };
+  $('forget').onclick = function () {
+    try { localStorage.removeItem(Session.STORAGE_KEY); sessionMsg('Saved session removed.'); }
+    catch (e) { sessionMsg('Could not remove: browser storage is not available.', true); }
+  };
+  $('print').onclick = function () { window.print(); };
 
   // Theme: follow the system setting until the user picks one.
   function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
@@ -198,7 +392,12 @@
     try { localStorage.setItem('theme', next); } catch (e) { /* ignore */ }
   };
 
-  setLines(Estimator.linesFromCsv(SAMPLE), '');
+  // Start: restore a saved session if there is one, else load the sample.
+  var startRaw = null;
+  try { startRaw = localStorage.getItem(Session.STORAGE_KEY); } catch (e) { /* storage blocked */ }
+  var startState = Session.restore(startRaw);
+  if (startState) { applyState(startState); sessionMsg('Restored your saved session.'); }
+  else { renderSettings(); setLines(Estimator.linesFromCsv(SAMPLE), ''); }
 })();
 </script>
 </body>

@@ -91,10 +91,10 @@
       }
       const caseVol = L * W * H;
       if (caseVol > usableVol) {
-        warnings.push({ type: 'oversize-volume', line: n, message: label + ': one case (' + round(caseVol, 0) + ' cm3) is larger than the usable pallet volume.' });
+        warnings.push({ type: 'oversize-volume', line: n, label, caseVolumeCm3: round(caseVol, 0), message: label + ': one case (' + round(caseVol, 0) + ' cm3) is larger than the usable pallet volume.' });
       }
       if (wt > maxWt) {
-        warnings.push({ type: 'oversize-weight', line: n, message: label + ': one case (' + wt + ' kg) is heavier than the pallet maximum.' });
+        warnings.push({ type: 'oversize-weight', line: n, label, caseWeightKg: wt, message: label + ': one case (' + wt + ' kg) is heavier than the pallet maximum.' });
       }
       let o = orders.get(orderId);
       if (!o) { o = { order: orderId, lines: 0, cases: 0, volumeCm3: 0, weightKg: 0 }; orders.set(orderId, o); }

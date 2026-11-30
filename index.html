@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pallet Wave Estimator</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1c2430; --muted: #5d6877; --line: #d9dee5;
+    --accent: #1f6feb; --accent-text: #fff; --warn-bg: #fff4d6; --warn-text: #6b4a00; --bad: #b42318;
+    --bar: #cfe0fb; --bar-fill: #1f6feb;
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161c; --panel: #1b212a; --text: #e6eaf0; --muted: #98a3b3; --line: #2e3744;
+    --accent: #5b9bff; --accent-text: #0b1220; --warn-bg: #3a2f10; --warn-text: #ffd985; --bad: #ff8a80;
+    --bar: #2a3a54; --bar-fill: #5b9bff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 1.15rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .settings { display: flex; flex-wrap: wrap; gap: 12px; }
+  label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 6px 12px; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+  td input { width: 100%; min-width: 64px; }
+  td.n, th.n { text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .card b { display: block; font-size: 1.4rem; }
+  .card span { color: var(--muted); font-size: .8rem; }
+  .bar { background: var(--bar); border-radius: 4px; height: 10px; min-width: 70px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--bar-fill); }
+  .warn { background: var(--warn-bg); color: var(--warn-text); padding: 6px 10px; border-radius: 6px; margin: 0 0 6px; }
+  .err { color: var(--bad); }
+  .note { color: var(--muted); font-size: .85rem; }
+  @media (max-width: 600px) { main { padding: 12px 16px; } body { font-size: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pallet Wave Estimator</h1>
+  <button id="theme" type="button" aria-label="Toggle light and dark theme">Theme</button>
+</header>
+<main>
+  <section>
+    <h2>Pallet limits</h2>
+    <div class="settings">
+      <label>Usable volume (cm3)<input id="vol" type="number" min="1" value="1000000"></label>
+      <label>Maximum weight (kg)<input id="wt" type="number" min="1" value="1000"></label>
+    </div>
+    <p class="note">Each order gets its own pallets. Pallets = the larger of volume and weight need, rounded up.</p>
+  </section>
+
+  <section>
+    <h2>Order lines</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Order</th><th>Item</th><th class="n">Qty</th><th class="n">L cm</th><th class="n">W cm</th><th class="n">H cm</th><th class="n">Case kg</th><th></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button id="add" type="button">Add line</button>
+      <button id="sample" type="button">Load sample data</button>
+      <button id="clear" type="button">Clear</button>
+      <label class="note" style="display:inline-block">Import CSV <input id="file" type="file" accept=".csv,text/csv"></label>
+      <button id="export" type="button">Export CSV</button>
+    </div>
+    <details style="margin-top:10px">
+      <summary>Paste CSV</summary>
+      <p class="note">Columns: order, item, qty, length_cm, width_cm, height_cm, weight_kg. A header row is optional.</p>
+      <label>CSV text<textarea id="paste" rows="5" style="font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px"></textarea></label>
+      <div class="actions"><button id="loadpaste" type="button">Use pasted CSV</button></div>
+    </details>
+    <p id="msg" class="note" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Wave result</h2>
+    <div id="warnings"></div>
+    <div class="cards" id="cards"></div>
+    <div class="scroll" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Order</th><th class="n">Lines</th><th class="n">Cases</th><th class="n">Volume m3</th><th class="n">Weight kg</th><th class="n">Pallets</th><th>Limit</th><th>Volume fill</th><th>Weight fill</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="estimator.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SAMPLE = 'order,item,qty,length_cm,width_cm,height_cm,weight_kg\n' +
+    'DEMO-1001,DEMO-SKU-A,120,40,30,25,6.5\nDEMO-1001,DEMO-SKU-B,60,30,20,20,3.2\n' +
+    'DEMO-1002,DEMO-SKU-C,400,25,20,15,2.1\nDEMO-1003,DEMO-SKU-D,30,60,40,40,22\n' +
+    'DEMO-1003,DEMO-SKU-E,10,120,80,70,95\nDEMO-1004,"DEMO-SKU-F, heavy",50,35,35,30,38\n' +
+    'DEMO-1005,DEMO-SKU-G,8,130,110,90,60\nDEMO-1005,DEMO-SKU-H,200,20,15,10,0.8\n';
+  var KEYS = ['order', 'item', 'qty', 'length', 'width', 'height', 'weight'];
+  var $ = function (id) { return document.getElementById(id); };
+  var lines = [];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function msg(t, bad) { var m = $('msg'); m.textContent = t || ''; m.className = bad ? 'err' : 'note'; }
+
+  function renderLines() {
+    $('lines').innerHTML = lines.map(function (l, i) {
+      return '<tr>' + KEYS.map(function (k) {
+        var num = k !== 'order' && k !== 'item';
+        return '<td><input data-i="' + i + '" data-k="' + k + '" value="' + esc(l[k]) + '"' + (num ? ' inputmode="decimal" aria-label="' + k + ' line ' + (i + 1) + '"' : ' aria-label="' + k + ' line ' + (i + 1) + '"') + '></td>';
+      }).join('') + '<td><button type="button" data-del="' + i + '" aria-label="Delete line ' + (i + 1) + '">x</button></td></tr>';
+    }).join('');
+  }
+
+  function fmt(n, d) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: d }); }
+  function bar(p) { return '<div class="bar" title="' + p + '%"><i style="width:' + Math.min(100, p) + '%"></i></div>' + p + '%'; }
+
+  function renderResults() {
+    var res;
+    try {
+      res = Estimator.estimate(lines, { usableVolumeCm3: $('vol').value, maxWeightKg: $('wt').value });
+    } catch (e) {
+      $('warnings').innerHTML = '<p class="warn">' + esc(e.message) + '</p>';
+      $('cards').innerHTML = ''; $('results').innerHTML = '';
+      return;
+    }
+    var t = res.totals;
+    $('warnings').innerHTML = res.warnings.map(function (w) { return '<p class="warn">' + esc(w.message) + '</p>'; }).join('');
+    $('cards').innerHTML = [
+      [t.pallets, 'Pallets (orders kept apart)'], [t.pooledPallets, 'Pallets if orders could share'],
+      [t.orders, 'Orders'], [fmt(t.cases, 0), 'Cases'],
+      [fmt(t.volumeCm3 / 1e6, 2), 'Volume m3'], [fmt(t.weightKg, 1), 'Weight kg'],
+      [t.volumeFillPct + '%', 'Volume fill'], [t.weightFillPct + '%', 'Weight fill']
+    ].map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
+    $('results').innerHTML = res.orders.map(function (o) {
+      return '<tr><td>' + esc(o.order) + '</td><td class="n">' + o.lines + '</td><td class="n">' + fmt(o.cases, 0) + '</td><td class="n">' +
+        fmt(o.volumeCm3 / 1e6, 3) + '</td><td class="n">' + fmt(o.weightKg, 1) + '</td><td class="n"><b>' + o.pallets + '</b></td><td>' + o.limit +
+        '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
+    }).join('');
+  }
+
+  function setLines(next, note) { lines = next; renderLines(); renderResults(); msg(note); }
+
+  $('lines').addEventListener('input', function (e) {
+    var d = e.target.dataset; if (d.i === undefined) return;
+    lines[d.i][d.k] = e.target.value; renderResults();
+  });
+  $('lines').addEventListener('click', function (e) {
+    var i = e.target.dataset.del; if (i === undefined) return;
+    lines.splice(Number(i), 1); renderLines(); renderResults();
+  });
+  $('add').onclick = function () { lines.push({ order: '', item: '', qty: '', length: '', width: '', height: '', weight: '' }); renderLines(); renderResults(); };
+  $('sample').onclick = function () { setLines(Estimator.linesFromCsv(SAMPLE), 'Sample data loaded. All values are synthetic.'); };
+  $('clear').onclick = function () { setLines([], ''); };
+  $('vol').oninput = $('wt').oninput = renderResults;
+  $('loadpaste').onclick = function () {
+    var l = Estimator.linesFromCsv($('paste').value);
+    if (!l.length) return msg('No rows found in the pasted text.', true);
+    setLines(l, l.length + ' lines loaded.');
+  };
+  $('file').onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var l = Estimator.linesFromCsv(String(r.result));
+      if (!l.length) return msg('No rows found in the file.', true);
+      setLines(l, l.length + ' lines imported from ' + f.name + '.');
+    };
+    r.onerror = function () { msg('Could not read the file.', true); };
+    r.readAsText(f); e.target.value = '';
+  };
+  $('export').onclick = function () {
+    var blob = new Blob([Estimator.linesToCsv(lines)], { type: 'text/csv' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'wave-lines.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+
+  // Theme: follow the system setting until the user picks one.
+  function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
+  var saved = null;
+  try { saved = localStorage.getItem('theme'); } catch (e) { /* storage blocked */ }
+  applyTheme(saved || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('theme').onclick = function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem('theme', next); } catch (e) { /* ignore */ }
+  };
+
+  setLines(Estimator.linesFromCsv(SAMPLE), '');
+})();
+</script>
+</body>
+</html>

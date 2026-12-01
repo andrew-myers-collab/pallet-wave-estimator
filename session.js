@@ -22,6 +22,14 @@
     return fallback;
   }
 
+  // Keep only finite numbers for known fields. Returns null when nothing is left.
+  function exactMap(v, kinds) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out = {};
+    for (const k of Object.keys(kinds)) if (typeof v[k] === 'number' && Number.isFinite(v[k])) out[k] = v[k];
+    return Object.keys(out).length ? out : null;
+  }
+
   // Make any object into a valid state. Bad fields fall back to defaults.
   function normalize(raw) {
     const units = raw && Units.SYSTEMS.includes(raw.units) ? raw.units : 'metric';
@@ -29,9 +37,13 @@
     const rs = raw && raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     const settings = {};
     for (const k of Object.keys(base)) settings[k] = text(rs[k], base[k]);
+    const sx = exactMap(rs._exact, Units.SETTING_KINDS);
+    if (sx) settings._exact = sx;
     const lines = (raw && Array.isArray(raw.lines) ? raw.lines : []).slice(0, MAX_LINES).map((l) => {
       const o = {};
       for (const k of LINE_KEYS) o[k] = text(l && l[k], '');
+      const lx = exactMap(l && l._exact, Units.LINE_KINDS);
+      if (lx) o._exact = lx;
       return o;
     });
     return {

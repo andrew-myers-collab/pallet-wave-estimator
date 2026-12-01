@@ -7,7 +7,7 @@ A warehouse planner needs a fast estimate of how many pallets a wave of orders w
 ## Quick start
 
 Open `index.html` in a browser (Windows: `start index.html`). No build step, no server, no network requests.
-Command-line demo: `node demo.js` (options: `--consolidate`, `--any`).
+Command-line demo: `node demo.js` (options: `--consolidate`, `--any`, `--mix`, `--truck-height CM`, `--axle`).
 Run the tests: `node --test` (Node 18 or later).
 
 ## Sample output
@@ -45,6 +45,10 @@ The two methods answer different questions, so compare them only on the same cas
 - **Units** (`units.js`). Metric (cm, kg, cm3) or imperial (in, lb, ft3). Switching converts the settings and the order lines (rounded to 3 decimals). All calculation runs in metric.
 - **Pallet diagrams** (`diagram.js`). An inline SVG side view of each pallet, one rectangle per layer, colored by item. Hover a layer for details. The page draws up to 60 pallets.
 - **Truck load** (`truck.js`). Floor positions from the truck and pallet footprint (best of two turns). Pallets go to trucks heaviest first, limited by positions and payload. Weight includes an empty pallet weight.
+- **Pallet stacking in the truck** (`truck.js`). Pass `opts = { truckHeightCm, palletBaseCm (default 15), maxStackKg (default 500) }` as the fifth argument of `estimate`. Without `truckHeightCm` the old floor-only code runs. With it, pallets are paired into columns of at most two. Pallets sort by gross weight, heaviest first. Each lower pallet takes the first free pallet that meets three rules: both heights (cargo plus pallet base) fit the truck height, the upper gross weight is at most `maxStackKg`, and the column gross weight is at most the payload. Columns then go to trucks first-fit, heaviest first. New result fields: `columns`, `stackedPairs`, `stackedPositions`. In `perTruck`, position fill counts columns. The page has a "Truck inner height" input (blank = off). The demo flag `--truck-height 250` adds one line: `Truck stacking (inner height 250 cm): columns 13, stackedPairs 3`.
+- **Axle load check** (`truck.js` `axleCheck(truckResult, spec)`). `spec` is `{ tractorTareKg, steerMaxKg, driveMaxKg, ratioSteer }`. It takes the heaviest truck, adds the tractor tare, and splits the gross weight by `ratioSteer` (load centre at the middle of the floor). It returns `{ steerKg, driveKg, ok, warnings }` and warns when an axle is over its maximum. No spec gives `null`. This is a simple split, not a legal axle check. The demo flag `--axle` uses fixed synthetic tractor values.
+- **Exact unit round trip**. `convertSettings` and `convertLines` store the exact metric value of each converted field in a hidden `_exact` object. If the shown text is unchanged at the next switch, the exact value is the source, so metric to imperial to metric returns the first value. An edited field uses the new text. The session saves `_exact`. Older sessions without it still load.
+- **Mixed layer** (`stacking.js`, option `mixLayers`, default off, demo flag `--mix`). After the normal pack, two partial layers merge into one when the case footprints are equal, the heights differ by 1 cm or less, the cases fit the cells of one full layer, and the weight stays within the limit. The merged layer takes the larger height, lists both items in `items`, and adds a warning of type `mixed`.
 - **Session save and restore** (`session.js`). The buttons save the settings, options, and lines in `localStorage`, every call inside try/catch. The page restores a saved session on load. Invalid saved data is ignored.
 - **Print summary**. "Print summary" opens the print dialog. The print style hides the input forms and keeps the results, diagrams, and truck load.
 
@@ -58,11 +62,11 @@ The two methods answer different questions, so compare them only on the same cas
 
 ## Limits
 
-- The layer model uses one item per layer and simple grids (no mixed or pinwheel patterns, no overhang). It is a planning estimate, not a pallet-building plan.
+- The layer model uses one item per layer and simple grids (no pinwheel patterns, no overhang). With `mixLayers`, only two partial layers with equal case footprints merge. It is a planning estimate, not a pallet-building plan.
 - Packing leftover layers is a first-fit heuristic. It is not guaranteed to be the minimum.
-- Pallets are not stacked on each other in the truck. Truck packing ignores pallet height and axle load.
+- Truck stacking is off unless you give a truck height. It allows two levels, and one pallet base height and one stack weight limit for all pallets. The pairing is a greedy heuristic, not the optimum. The axle check is a simple split that assumes the load centre at the middle of the floor. It is not a legal check.
 - The cube-only estimate does not model footprint, height, or orientation. Its default volume uses a fixed fill factor (0.85), which is a planning guess.
-- Unit switching rounds converted values to 3 decimals, so a round trip can drift by a rounding step.
+- Unit switching shows converted values rounded to 3 decimals. An unedited field returns to its first value. A field you edit starts from the text you typed.
 - The page was checked in headless Edge (it renders, the units switch, consolidation, and save/restore ran without errors). The print layout was not inspected by eye, and other browsers were not tested.
 
 All data in this project is synthetic.

@@ -67,10 +67,42 @@
     };
   }
 
+  // Merge two partial layers into one mixed layer. Only the loose layers are merged.
+  // Rules: same case footprint, heights within 1 cm, cases fit the cells of one full layer,
+  // weight within the pallet limit. The merged layer takes the larger height.
+  function mergeLayers(layers, MW, warnings) {
+    const used = new Set();
+    const out = [];
+    const partial = (l) => l.cells > 0 && l.cases < l.cells;
+    layers.forEach((a, i) => {
+      if (used.has(i)) return;
+      used.add(i);
+      if (partial(a)) {
+        const j = layers.findIndex((b, x) => x > i && !used.has(x) && partial(b) &&
+          b.caseL === a.caseL && b.caseW === a.caseW && Math.abs(b.heightCm - a.heightCm) <= 1 + EPS &&
+          a.cases + b.cases <= Math.min(a.cells, b.cells) && a.weightKg + b.weightKg <= MW + EPS);
+        if (j >= 0) {
+          const b = layers[j];
+          used.add(j);
+          const m = Object.assign({}, a, {
+            item: a.item + ' + ' + b.item, orders: Array.from(new Set([a.order, b.order])),
+            cases: a.cases + b.cases, weightKg: a.weightKg + b.weightKg, heightCm: Math.max(a.heightCm, b.heightCm),
+            items: [{ item: a.item, order: a.order, cases: a.cases }, { item: b.item, order: b.order, cases: b.cases }],
+          });
+          warnings.push({ type: 'mixed', message: 'Two partial layers share one layer: ' + m.item + ' (' + m.cases + ' cases).' });
+          out.push(m);
+          return;
+        }
+      }
+      out.push(a);
+    });
+    return out;
+  }
+
   function finishPallet(id, layers) {
     return {
       id, layers,
-      orders: Array.from(new Set(layers.map((l) => l.order))),
+      orders: Array.from(new Set([].concat(...layers.map((l) => l.orders || [l.order])))),
       cases: layers.reduce((s, l) => s + l.cases, 0),
       heightCm: round(layers.reduce((s, l) => s + l.heightCm, 0), 3),
       weightKg: round(layers.reduce((s, l) => s + l.weightKg, 0), 3),
@@ -90,10 +122,11 @@
   }
 
   // limits: { palletLengthCm, palletWidthCm, maxHeightCm, maxWeightKg, orientation }
-  // opts: { consolidate }
+  // opts: { consolidate, mixLayers } (both default false)
   function estimate(lines, limits, opts) {
     checkLimits(limits);
     const consolidate = !!(opts && opts.consolidate);
+    const mixLayers = !!(opts && opts.mixLayers);
     const MH = Number(limits.maxHeightCm), MW = Number(limits.maxWeightKg);
     const lim = {
       palletLengthCm: Number(limits.palletLengthCm), palletWidthCm: Number(limits.palletWidthCm),
@@ -144,7 +177,9 @@
       let left = qty - solid * plan.maxCases;
       while (left > 0) {
         const c = Math.min(left, plan.perLayer);
-        g.loose.push(makeLayer(orderId, item, c, plan, wt));
+        const layer = makeLayer(orderId, item, c, plan, wt);
+        if (mixLayers) layer.cells = plan.perLayer; // cells of one full layer, used only for merging
+        g.loose.push(layer);
         left -= c;
       }
     });
@@ -152,7 +187,8 @@
     const pallets = [];
     for (const g of groups.values()) {
       for (const layers of g.fullPallets) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
-      for (const layers of packLayers(g.loose, MH, MW)) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
+      const loose = mixLayers ? mergeLayers(g.loose, MW, warnings) : g.loose;
+      for (const layers of packLayers(loose, MH, MW)) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
     }
     for (const p of pallets) for (const o of p.orders) orderRows.get(o).pallets++;
 

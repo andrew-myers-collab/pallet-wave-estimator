@@ -25,12 +25,13 @@
     vol: 'volume', fill: 'ratio', wt: 'weight',
     palletL: 'length', palletW: 'length', maxH: 'length',
     truckL: 'length', truckW: 'length', truckPayload: 'weight', palletTare: 'weight',
+    truckH: 'length', // blank = no pallet stacking in the truck
   };
   const LINE_KINDS = { length: 'length', width: 'length', height: 'length', weight: 'weight' };
 
   const DEFAULTS = {
-    metric: { vol: '', fill: '0.85', wt: '1000', palletL: '120', palletW: '100', maxH: '150', truckL: '1615', truckW: '259', truckPayload: '20000', palletTare: '20' },
-    imperial: { vol: '', fill: '0.85', wt: '2200', palletL: '48', palletW: '40', maxH: '60', truckL: '636', truckW: '102', truckPayload: '44000', palletTare: '45' },
+    metric: { vol: '', fill: '0.85', wt: '1000', palletL: '120', palletW: '100', maxH: '150', truckL: '1615', truckW: '259', truckPayload: '20000', palletTare: '20', truckH: '' },
+    imperial: { vol: '', fill: '0.85', wt: '2200', palletL: '48', palletW: '40', maxH: '60', truckL: '636', truckW: '102', truckPayload: '44000', palletTare: '45', truckH: '' },
   };
 
   function check(system) {
@@ -52,18 +53,45 @@
     return String(round(fromMetric(toMetric(n, kind, from), kind, to), 3));
   }
 
-  function convertSettings(settings, from, to) {
-    const out = {};
-    for (const k of Object.keys(SETTING_KINDS)) out[k] = convertText(settings[k], SETTING_KINDS[k], from, to);
+  // Convert one field and keep its exact metric value in `exact` (a map).
+  // When the shown text still matches the stored exact value, the exact value is the source.
+  // This stops drift from the 3-decimal rounding when the user does not edit the field.
+  function convertField(src, k, kind, from, to, exact) {
+    const text = src[k];
+    const s = String(text == null ? '' : text).trim();
+    const old = src._exact && src._exact[k];
+    if (s === '' || from === to) {
+      if (Number.isFinite(old) && s !== '') exact[k] = old;
+      return text == null ? '' : String(text);
+    }
+    const n = Number(s);
+    if (!Number.isFinite(n)) return String(text);
+    const same = Number.isFinite(old) && round(fromMetric(old, kind, from), 3) === n;
+    const metric = same ? old : toMetric(n, kind, from);
+    exact[k] = metric;
+    return String(round(fromMetric(metric, kind, to), 3));
+  }
+
+  function convertAll(src, kinds, from, to) {
+    const out = Object.assign({}, src);
+    delete out._exact;
+    const exact = {};
+    for (const k of Object.keys(kinds)) out[k] = convertField(src, k, kinds[k], from, to, exact);
+    if (Object.keys(exact).length) out._exact = exact;
     return out;
   }
 
+  function convertSettings(settings, from, to) {
+    const out = convertAll(settings, SETTING_KINDS, from, to);
+    // Old behavior: only the known setting keys, plus the hidden exact values.
+    const keep = {};
+    for (const k of Object.keys(SETTING_KINDS)) keep[k] = out[k];
+    if (out._exact) keep._exact = out._exact;
+    return keep;
+  }
+
   function convertLines(lines, from, to) {
-    return lines.map((l) => {
-      const o = Object.assign({}, l);
-      for (const k of Object.keys(LINE_KINDS)) o[k] = convertText(l[k], LINE_KINDS[k], from, to);
-      return o;
-    });
+    return lines.map((l) => convertAll(l, LINE_KINDS, from, to));
   }
 
   // Full-precision metric copy of the lines, for calculation. Bad text stays bad.

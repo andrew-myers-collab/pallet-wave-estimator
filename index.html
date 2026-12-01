@@ -117,6 +117,7 @@
       <label><span>Inside width (<span data-u="length"></span>)</span><input data-s="truckW" type="number" min="0" step="any"></label>
       <label><span>Payload (<span data-u="weight"></span>)</span><input data-s="truckPayload" type="number" min="0" step="any"></label>
       <label><span>Empty pallet weight (<span data-u="weight"></span>)</span><input data-s="palletTare" type="number" min="0" step="any"></label>
+      <label><span>Truck inner height (<span data-u="length"></span>)</span><input data-s="truckH" type="number" min="0" step="any" placeholder="off"></label>
     </div>
     <p class="note">The cube-only estimate uses volume and weight. The layer model uses the footprint, the stack height, and the orientation. Each order gets its own pallets unless you consolidate.</p>
     <p id="sessionMsg" class="note" role="status"></p>
@@ -178,7 +179,7 @@
         <tbody id="truckRows"></tbody>
       </table>
     </div>
-    <p class="note">Floor positions only. Pallets are not stacked on each other. Weight includes the empty pallet weight.</p>
+    <p class="note" id="truckNote">Floor positions only. Pallets are not stacked on each other. Weight includes the empty pallet weight.</p>
   </section>
 </main>
 <script src="units.js"></script>
@@ -303,7 +304,9 @@
       : (stack.pallets.length ? 'Side view. Heavy layers sit at the bottom. Hover a layer for its details.' : 'No pallets to draw.');
 
     try {
-      truck = Truck.estimate(stack.pallets, { lengthCm: s.truckL, widthCm: s.truckW, payloadKg: s.truckPayload }, { lengthCm: s.palletL, widthCm: s.palletW }, isNaN(s.palletTare) ? 0 : s.palletTare);
+      // A blank truck height keeps stacking off. Two pallets can share a position when they fit.
+      var stackOpts = Number.isFinite(s.truckH) ? { truckHeightCm: s.truckH } : undefined;
+      truck = Truck.estimate(stack.pallets, { lengthCm: s.truckL, widthCm: s.truckW, payloadKg: s.truckPayload }, { lengthCm: s.palletL, widthCm: s.palletW }, isNaN(s.palletTare) ? 0 : s.palletTare, stackOpts);
     } catch (e) { $('truckWarnings').innerHTML = '<p class="warn">' + esc(e.message) + '</p>'; truck = null; }
     renderTruck(truck);
 
@@ -319,7 +322,11 @@
     $('truckCards').innerHTML = [
       [tr.positionsPerTruck, 'Pallet positions per truck'], [tr.pallets, 'Pallets to load'], [tr.trucks, 'Trucks needed'],
       [tr.pallets ? tr.limit : '-', 'Limit'], [wtOut(tr.cargoKg, 0), 'Cargo weight'], [wtOut(tr.grossKg, 0), 'Gross weight (with pallets)']
-    ].map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
+    ].concat(tr.columns === undefined ? [] : [[tr.columns, 'Floor columns'], [tr.stackedPairs, 'Stacked pairs (positions saved)']])
+      .map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
+    $('truckNote').textContent = tr.columns === undefined
+      ? 'Floor positions only. Pallets are not stacked on each other. Weight includes the empty pallet weight.'
+      : 'Two levels at most. A pallet sits on another one only when the height, the 500 kg limit on top, and the payload allow it. Weight includes the empty pallet weight.';
     $('truckRows').innerHTML = tr.perTruck.map(function (r) {
       return '<tr><td>' + r.truck + '</td><td class="n">' + r.pallets + '</td><td class="n">' + fmt(Units.fromMetric(r.weightKg, 'weight', u), 0) + '</td><td>' + bar(r.positionFillPct) + '</td><td>' + bar(r.weightFillPct) + '</td></tr>';
     }).join('');

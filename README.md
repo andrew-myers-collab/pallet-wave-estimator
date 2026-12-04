@@ -93,3 +93,7 @@ The two methods answer different questions, so compare them only on the same cas
 - The page was checked in headless Edge (it renders, the units switch, consolidation, and save/restore ran without errors). The print layout was not inspected by eye, and other browsers were not tested.
 
 All data in this project is synthetic.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

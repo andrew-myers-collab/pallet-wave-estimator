@@ -16,6 +16,7 @@
   'use strict';
 
   const ORIENTATIONS = ['upright', 'any'];
+  const PATTERNS = ['grid', 'pinwheel'];
   const EPS = 1e-9;
   const fl = (x) => Math.floor(x + EPS);
   const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
@@ -29,8 +30,29 @@
     return { perLayer: n1, caseL: a, caseW: b, alongL: fl(PL / a), alongW: fl(PW / b) };
   }
 
+  // Two-block pinwheel on one layer. A first block of i x j cases sits in a corner.
+  // The L-shaped rest is cut into two rectangles in both possible ways. Each rectangle
+  // gets its best grid, which may use the rotated case. Integer geometry only.
+  // Returns the most cases found. It can equal the plain grid count.
+  function pinwheelCount(PL, PW, a, b) {
+    let best = gridFit(PL, PW, a, b).perLayer;
+    const cells = (x, y) => (x <= 0 || y <= 0 ? 0 : gridFit(x, y, a, b).perLayer);
+    for (const [x, y] of [[a, b], [b, a]]) {
+      for (let i = 1; i <= fl(PL / x); i++) {
+        for (let j = 1; j <= fl(PW / y); j++) {
+          const uL = i * x, uW = j * y, rL = PL - uL, rW = PW - uW;
+          const n = i * j + Math.max(cells(rL, PW) + cells(uL, rW), cells(PL, rW) + cells(rL, uW));
+          if (n > best) best = n;
+        }
+      }
+    }
+    return best;
+  }
+
   // Plan one case size. Returns null when not even one case fits.
-  function planCase(l, w, h, weightKg, limits) {
+  // opts.patterns (default ["grid"]): add "pinwheel" to try it. It wins only with strictly more cases.
+  function planCase(l, w, h, weightKg, limits, opts) {
+    const usePin = !!(opts && Array.isArray(opts.patterns) && opts.patterns.includes('pinwheel'));
     const PL = limits.palletLengthCm, PW = limits.palletWidthCm;
     const MH = limits.maxHeightCm, MW = limits.maxWeightKg;
     // Each option is [footprint a, footprint b, vertical v].
@@ -40,10 +62,15 @@
     for (const [a, b, v] of options) {
       const fit = gridFit(PL, PW, a, b);
       const layers = fl(MH / v);
-      const perLayer = Math.min(fit.perLayer, weightCap);
+      let pattern = 'grid', count = fit.perLayer;
+      if (usePin) {
+        const pin = pinwheelCount(PL, PW, a, b);
+        if (pin > count) { pattern = 'pinwheel'; count = pin; }
+      }
+      const perLayer = Math.min(count, weightCap);
       const maxCases = layers < 1 || perLayer < 1 ? 0 : Math.min(perLayer * layers, weightCap);
       if (!best || maxCases > best.maxCases) {
-        best = { maxCases, perLayer, layersByHeight: layers, verticalCm: v, caseL: fit.caseL, caseW: fit.caseW, alongL: fit.alongL, alongW: fit.alongW };
+        best = { pattern, maxCases, perLayer, layersByHeight: layers, verticalCm: v, caseL: fit.caseL, caseW: fit.caseW, alongL: fit.alongL, alongW: fit.alongW };
       }
     }
     return best.maxCases > 0 ? best : null;
@@ -59,12 +86,21 @@
     }
   }
 
+  function checkPatterns(opts) {
+    const p = opts && opts.patterns;
+    if (p == null) return;
+    if (!Array.isArray(p) || !p.every((x) => PATTERNS.includes(x))) throw new RangeError('Patterns must be a list of "grid" and "pinwheel".');
+  }
+
   function makeLayer(order, item, cases, plan, unitWeight) {
-    return {
+    const layer = {
       order, item, cases,
       heightCm: plan.verticalCm, weightKg: cases * unitWeight,
       caseL: plan.caseL, caseW: plan.caseW, alongL: plan.alongL, alongW: plan.alongW,
+      volumeCm3: cases * plan.caseL * plan.caseW * plan.verticalCm,
     };
+    if (plan.pattern === 'pinwheel') layer.pattern = 'pinwheel';
+    return layer;
   }
 
   // Merge two partial layers into one mixed layer. Only the loose layers are merged.
@@ -86,7 +122,7 @@
           used.add(j);
           const m = Object.assign({}, a, {
             item: a.item + ' + ' + b.item, orders: Array.from(new Set([a.order, b.order])),
-            cases: a.cases + b.cases, weightKg: a.weightKg + b.weightKg, heightCm: Math.max(a.heightCm, b.heightCm),
+            cases: a.cases + b.cases, weightKg: a.weightKg + b.weightKg, volumeCm3: a.volumeCm3 + b.volumeCm3, heightCm: Math.max(a.heightCm, b.heightCm),
             items: [{ item: a.item, order: a.order, cases: a.cases }, { item: b.item, order: b.order, cases: b.cases }],
           });
           warnings.push({ type: 'mixed', message: 'Two partial layers share one layer: ' + m.item + ' (' + m.cases + ' cases).' });
@@ -110,21 +146,43 @@
   }
 
   // First-fit packing of single layers into pallets. Heaviest layer goes first.
-  function packLayers(layers, MH, MW) {
-    const sorted = layers.slice().sort((a, b) => b.weightKg - a.weightKg || b.heightCm - a.heightCm);
+  // strategy "best" is best-fit decreasing: tallest layer first, into the pallet it fills most.
+  // Each pallet is then sorted heaviest layer first, so heavy layers still sit low.
+  function packLayers(layers, MH, MW, strategy) {
+    const best = strategy === 'best';
+    const sorted = layers.slice().sort(best
+      ? (a, b) => b.heightCm - a.heightCm || b.weightKg - a.weightKg
+      : (a, b) => b.weightKg - a.weightKg || b.heightCm - a.heightCm);
+    const fits = (b, layer) => b.h + layer.heightCm <= MH + EPS && b.w + layer.weightKg <= MW + EPS;
     const bins = [];
     for (const layer of sorted) {
-      let bin = bins.find((b) => b.h + layer.heightCm <= MH + EPS && b.w + layer.weightKg <= MW + EPS);
+      let bin;
+      if (best) { for (const b of bins) if (fits(b, layer) && (!bin || b.h > bin.h)) bin = b; }
+      else bin = bins.find((b) => fits(b, layer));
       if (!bin) { bin = { h: 0, w: 0, layers: [] }; bins.push(bin); }
       bin.layers.push(layer); bin.h += layer.heightCm; bin.w += layer.weightKg;
     }
+    if (best) for (const b of bins) b.layers.sort((x, y) => y.weightKg - x.weightKg);
     return bins.map((b) => b.layers);
   }
 
+  // Run first-fit and best-fit. Keep the result with fewer pallets, then less wasted height.
+  // A tie keeps first-fit.
+  function packRefined(layers, MH, MW) {
+    const ff = packLayers(layers, MH, MW);
+    const bf = packLayers(layers, MH, MW, 'best');
+    const waste = (bins) => bins.reduce((s, b) => s + MH - b.reduce((t, l) => t + l.heightCm, 0), 0);
+    if (bf.length < ff.length) return bf;
+    if (bf.length === ff.length && waste(bf) < waste(ff) - EPS) return bf;
+    return ff;
+  }
+
   // limits: { palletLengthCm, palletWidthCm, maxHeightCm, maxWeightKg, orientation }
-  // opts: { consolidate, mixLayers } (both default false)
+  // opts: { consolidate, mixLayers, refine } (all default false), patterns (default ["grid"])
   function estimate(lines, limits, opts) {
     checkLimits(limits);
+    checkPatterns(opts);
+    const refine = !!(opts && opts.refine);
     const consolidate = !!(opts && opts.consolidate);
     const mixLayers = !!(opts && opts.mixLayers);
     const MH = Number(limits.maxHeightCm), MW = Number(limits.maxWeightKg);
@@ -152,7 +210,7 @@
       if (!row) { row = { order: orderId, lines: 0, cases: 0, weightKg: 0, unplacedCases: 0, pallets: 0 }; orderRows.set(orderId, row); }
       row.lines++; row.cases += qty; row.weightKg += wt * qty;
 
-      const plan = planCase(L, W, H, wt, lim);
+      const plan = planCase(L, W, H, wt, lim, opts);
       if (!plan) {
         row.unplacedCases += qty;
         unplacedLines.push(n);
@@ -188,7 +246,7 @@
     for (const g of groups.values()) {
       for (const layers of g.fullPallets) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
       const loose = mixLayers ? mergeLayers(g.loose, MW, warnings) : g.loose;
-      for (const layers of packLayers(loose, MH, MW)) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
+      for (const layers of (refine ? packRefined(loose, MH, MW) : packLayers(loose, MH, MW))) pallets.push(finishPallet('P' + (pallets.length + 1), layers));
     }
     for (const p of pallets) for (const o of p.orders) orderRows.get(o).pallets++;
 
@@ -206,7 +264,7 @@
       skippedLines: skipped,
       consolidated: consolidate,
     };
-    return { pallets, orders, totals, warnings, unplacedLines };
+    return { pallets, orders, totals, warnings, unplacedLines, limits: lim };
   }
 
   // The lines the layer model placed. Run the cube-only estimate on these lines
@@ -233,5 +291,5 @@
     };
   }
 
-  return { ORIENTATIONS, gridFit, planCase, estimate, placedLines, compare };
+  return { ORIENTATIONS, PATTERNS, gridFit, pinwheelCount, planCase, packLayers, packRefined, estimate, placedLines, compare };
 });

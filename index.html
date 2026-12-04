@@ -160,6 +160,8 @@
       </table>
     </div>
     <p class="note" id="unplacedNote"></p>
+    <p class="note" id="fillNote"></p>
+    <div class="actions"><button id="downloadResults" type="button">Download results</button></div>
     <p class="note" id="resultNote"></p>
   </section>
 
@@ -200,6 +202,7 @@
   var MAX_DIAGRAMS = 60;
   var $ = function (id) { return document.getElementById(id); };
   var state = Session.defaultState();
+  var lastResult = null; // the last cube-only and layer results, for the results download
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function msg(t, bad) { var m = $('msg'); m.textContent = t || ''; m.className = bad ? 'err' : 'note'; }
@@ -248,8 +251,9 @@
   function renderResults() {
     var u = state.units, L = limitsFromSettings(), s = L.s, ml = Units.linesToMetric(state.lines, u);
     var cubeAll, cube, stack, truck, warnHtml = [];
-    ['cards', 'results', 'diagrams', 'truckCards', 'truckRows', 'truckWarnings', 'resultNote', 'unplacedNote', 'diagramNote'].forEach(function (id) { $(id).innerHTML = ''; });
+    ['cards', 'results', 'diagrams', 'truckCards', 'truckRows', 'truckWarnings', 'resultNote', 'unplacedNote', 'diagramNote', 'fillNote'].forEach(function (id) { $(id).innerHTML = ''; });
     $('printText').textContent = '';
+    lastResult = null;
     var cubeOpts = { usableVolumeCm3: s.vol, maxWeightKg: s.wt };
     try { stack = Stacking.estimate(ml, L.stackLimits, { consolidate: state.consolidate }); } catch (e) { warnHtml.push(e.message); }
     try {
@@ -289,6 +293,9 @@
         '</b></td><td class="n"><b>' + so.pallets + '</b></td><td class="n">' + fmt(so.unplacedCases, 0) + '</td><td>' + o.limit + '</td><td>' + bar(o.volumeFillPct) + '</td><td>' + bar(o.weightFillPct) + '</td></tr>';
     }).join('');
     $('unplacedNote').textContent = unplacedText;
+    lastResult = { cube: cube, stack: stack };
+    var fillSuggest = Estimator.suggestFill(stack);
+    $('fillNote').textContent = fillSuggest === null ? '' : 'Achieved fill of the layer model: ' + fillSuggest + ' (placed case volume / pallet volume). The cube-only fill factor is ' + state.settings.fill + '.';
     $('resultNote').textContent = st.consolidated
       ? 'Consolidated: "Layer pallets" counts the pallets that carry part of the order, so the rows add up to more than the wave total. Cube pallets per order assume orders apart.'
       : 'Orders are kept apart. Cube pallets use volume and weight only. Layer pallets use the footprint, stack height, and orientation.';
@@ -380,6 +387,15 @@
     var blob = new Blob([Estimator.linesToCsv(state.lines)], { type: 'text/csv' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'wave-lines.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+
+  $('downloadResults').onclick = function () {
+    if (!lastResult) return msg('No results to download.', true);
+    var blob = new Blob([Estimator.resultsToCsv(lastResult.cube, lastResult.stack)], { type: 'text/csv' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'wave-results.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   };

@@ -33,7 +33,7 @@
     pallet.layers.forEach((l, i) => {
       const h = l.heightCm * scale;
       y -= h;
-      const tip = l.item + ' (' + l.order + '): ' + l.cases + ' cases, ' + l.alongL + ' x ' + l.alongW + ' grid';
+      const tip = l.item + ' (' + l.order + '): ' + l.cases + ' cases, ' + (l.pattern === 'pinwheel' ? 'pinwheel pattern' : l.alongL + ' x ' + l.alongW + ' grid');
       parts.push('<g><title>' + esc('Layer ' + (i + 1) + ' - ' + tip) + '</title>' +
         '<rect class="layer c' + (colors.get(l.item) || 0) + '" x="' + x0 + '" y="' + r1(y) + '" width="' + bw + '" height="' + r1(h) + '"/>' +
         (h >= 13 ? '<text class="lbl" x="' + (x0 + 6) + '" y="' + r1(y + h / 2 + 4) + '">' + esc(trunc(l.item, 16) + ' x' + l.cases) + '</text>' : '') +

@@ -136,5 +136,29 @@
     return { orders: rows, totals, warnings };
   }
 
-  return { COLUMNS, parseCsv, linesFromCsv, linesToCsv, estimate };
+  // Achieved fill of a layer-model result: placed case volume / (pallets x footprint x stack height).
+  // Use it to check the fill factor of the cube-only estimate. Returns null when no pallet exists.
+  function suggestFill(stackResult) {
+    const pallets = stackResult && stackResult.pallets;
+    const lim = stackResult && stackResult.limits;
+    if (!pallets || !pallets.length || !lim) return null;
+    const vol = pallets.reduce((s, p) => s + p.layers.reduce((t, l) => t + l.volumeCm3, 0), 0);
+    return round(vol / (pallets.length * lim.palletLengthCm * lim.palletWidthCm * lim.maxHeightCm), 2);
+  }
+
+  const RESULT_COLUMNS = ['order', 'cases', 'cube_pallets', 'layer_pallets', 'unplaced'];
+
+  // One row per order of the layer-model result. cube is a cube-only result;
+  // an order it does not list counts as 0 cube pallets.
+  function resultsToCsv(cube, stack) {
+    const cubeBy = new Map(((cube && cube.orders) || []).map((o) => [o.order, o]));
+    const out = [RESULT_COLUMNS.join(',')];
+    for (const o of stack.orders) {
+      const c = cubeBy.get(o.order);
+      out.push([o.order, o.cases, c ? c.pallets : 0, o.pallets, o.unplacedCases].map(csvField).join(','));
+    }
+    return out.join('\n') + '\n';
+  }
+
+  return { COLUMNS, RESULT_COLUMNS, parseCsv, linesFromCsv, linesToCsv, estimate, suggestFill, resultsToCsv };
 });
